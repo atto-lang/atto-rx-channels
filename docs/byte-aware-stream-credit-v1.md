@@ -1,0 +1,7 @@
+# Byte-aware stream demand and cancellation (draft)
+
+Extend current bounded guest worker pipeline (docs/worker-pipeline.md), [terminal linearizability #7](https://github.com/atto-lang/atto-rx-channels/issues/7), [filter_map #10](https://github.com/atto-lang/atto-rx-channels/pull/10) and legacy [channel tickets #26](https://github.com/ores-truffle-oreslang/rx-oreslang-channels/pull/26). Do not replace existing Observable or channel primitives.
+
+Demand is bounded by item count and retained-byte budget. Operators consume demand only on actual downstream delivery; filter_map must not silently lose upstream credit. Count backing allocations for retained slices; unknown size requires a conservative policy. Cancellation revokes outstanding demand and returns queued ownership at the existing terminal boundary; callback invocation never under admission locks. Explicit drop/coalesce policies require opt-in and observable accounting. No sender parking.
+
+Acceptance: zero initial demand; alternating filter/drop; slow sink; cancellation during reservation; downstream callback failure; oversized item; close during waiter admission. Assert accepted = delivered + retained + explicitly discarded, retained never exceeds limits, terminal notification at most once; ownership recovery and credit retirement exactly once. Use real .atto guest fixtures where expressible, independently executed across supported backends. Host model is not guest proof. Draft proposal only.
