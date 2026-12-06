@@ -156,3 +156,5 @@ test('ticket exhaustion reserves a ticket for each accepted queued value', () =>
 import "./flow-port-exhaustive.test.mjs";
 
 import "./flow-fusion-reference.test.mjs";
+
+import "./flow-graph-conservation.test.mjs";
