@@ -16,3 +16,17 @@ jobs:
           node-version: '22'
       - name: Execute model tests (NOT AttoLang guest execution)
         run: node --test test/flow-port-model.test.mjs
+  formal-only:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Z3 and report solver version
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y z3
+          z3 --version
+      - name: Check abstract callback and finite-width counter proofs (NOT guest execution)
+        run: |
+          python3 scripts/check-flow-callback-fence.py
+          python3 scripts/check-flow-counter-bounds.py
