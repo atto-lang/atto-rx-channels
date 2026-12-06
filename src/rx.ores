@@ -82,7 +82,7 @@ define class Subscription<T> as
       fi
     } catch (err) {
       // Preserve the original failure; finally owns the only state_busy release.
-      throw err;
+      return Err(err);
     } finally {
       try readch self.state_busy;
     }
