@@ -151,3 +151,6 @@ test('ticket exhaustion reserves a ticket for each accepted queued value', () =>
   p.request(1); const [next]=p.takeReady(); assert.equal(next.ticket,Number.MAX_SAFE_INTEGER);
   assert.equal(p.ack(next.ticket).ok,true); assert.equal(p.chargedBytes,0);
 });
+
+// Include bounded trace exploration in the existing reference-model test entrypoint.
+import "./flow-port-exhaustive.test.mjs";
