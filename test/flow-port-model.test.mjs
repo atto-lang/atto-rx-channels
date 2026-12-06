@@ -154,3 +154,5 @@ test('ticket exhaustion reserves a ticket for each accepted queued value', () =>
 
 // Include bounded trace exploration in the existing reference-model test entrypoint.
 import "./flow-port-exhaustive.test.mjs";
+
+import "./flow-fusion-reference.test.mjs";
