@@ -33,3 +33,4 @@ jobs:
           python3 scripts/check-flow-multi-slot.py
           python3 scripts/check-flow-refcount-bounds.py
           python3 scripts/check-flow-ticket-slots.py
+          python3 scripts/check-flow-allocation-reuse.py
