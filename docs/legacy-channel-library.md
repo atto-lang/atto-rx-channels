@@ -189,3 +189,9 @@ The historical native TestSuite is preserved under `docs/repros/native_rx_async_
 ## Draft raw-channel adapter
 
 `Observable.from_ch(input)` is the namespace-qualified factory for a raw `Channel<T>`, not a static class method. It permits one subscriber per adapter; distinct adapters over one channel compete for reads, not broadcast. The adapter never closes producer-owned stdin on cancellation. Normal EOF is distinct from typed transport failure via `pull_result()` and `is_closed_normally()`. The compiler must supply the normal-close predicate and process-owned stdin aliases. Exact guest checks for normal and caused close, pending cancellation, and subscriber admission remain mandatory.
+
+## Draft skip operator and prototype evaluation
+
+`skip(source, count)` rejects negative counts at factory construction, consumes only on downstream demand, and preserves typed upstream failures through `next_result()`. See [prototype evaluation](PROTOTYPE_EVALUATION.md) and [historical CI receipt policy](EXACT_GITHUB_RUN_EVIDENCE_V1.md). Guest compiler execution is required; source-free receipt tests are not guest evidence. The obsolete legacy workflow is not restored.
+
+Integration note: both operator and raw-channel fixtures remain experimental until executed against the current compiler.lock. Existing release and guest-test gates are unchanged.
