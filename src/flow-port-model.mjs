@@ -77,6 +77,7 @@ export class FlowPortModel {
     if (this.sealed && this.queued.length === 0 && this.ready.length === 0 && !this.terminalDelivered) {
       // Logically terminal after all NEXT deliveries have been admitted.
       // Physical reclamation still waits for inFlight acknowledgements.
+      this.demand = 0; // no future NEXT can consume residual credit
       this.terminalDelivered = true;
     }
   }
@@ -121,17 +122,22 @@ export class FlowPortModel {
     this._dispatch();
     return {ok:true};
   }
-  complete() {
+  complete(generation=this.generation) {
+    this._checkGeneration(generation);
     if (this.sealed) return {ok:false, reason:'terminal_already_selected'};
     this.sealed = {kind:'complete'};
     this._dispatch();
     return {ok:true};
   }
-  fail(error) {
+  fail(error, generation=this.generation) {
+    this._checkGeneration(generation);
     if (error === undefined) throw new TypeError('explicit error required');
     return this._abort({kind:'error', error});
   }
-  cancel() { return this._abort({kind:'cancelled'}); }
+  cancel(generation=this.generation) {
+    this._checkGeneration(generation);
+    return this._abort({kind:'cancelled'});
+  }
   _abort(terminal) {
     // A downstream cancellation may supersede completion while it is draining.
     // Already committed NEXT events remain charged until acknowledged.
@@ -151,7 +157,8 @@ export class FlowPortModel {
     return this.terminalDelivered ? this.sealed : null;
   }
   get quiescent() { return this.queued.length === 0 && this.inFlight.size === 0 && this.ready.length === 0 && this.chargedBytes === 0; }
-  restart() {
+  restart(generation=this.generation) {
+    this._checkGeneration(generation);
     if (!this.sealed || !this.quiescent) return {ok:false, reason:'not_quiescent'};
     if (!Number.isSafeInteger(this.generation + 1)) return {ok:false, reason:'generation_exhausted'};
     this.generation++;

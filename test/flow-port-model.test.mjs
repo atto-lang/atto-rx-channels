@@ -166,3 +166,5 @@ import "./flow-cycle-progress.test.mjs";
 import "./flow-expansion-conservation.test.mjs";
 
 import "./flow-async-reservation.test.mjs";
+
+import "./flow-generation-terminal.test.mjs";

@@ -48,6 +48,7 @@ function checkTrace(config, trace) {
       } else assert.equal(p.generation, before.generation);
     }
     dispatched += p.nextTicket - ticketBefore;
+    if (p.terminal()) granted = dispatched; // visible terminal revokes all residual credit
     assert.equal(p.demand, granted - dispatched);
     assert.ok(p.demand >= 0 && p.demand <= config.maxDemand);
     assert.ok(p.queued.length <= config.capacity);
