@@ -160,3 +160,5 @@ import "./flow-fusion-reference.test.mjs";
 import "./flow-graph-conservation.test.mjs";
 
 import "./flow-broadcast-conservation.test.mjs";
+
+import "./flow-cycle-progress.test.mjs";
