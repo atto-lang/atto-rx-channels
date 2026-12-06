@@ -168,3 +168,5 @@ import "./flow-expansion-conservation.test.mjs";
 import "./flow-async-reservation.test.mjs";
 
 import "./flow-generation-terminal.test.mjs";
+
+import "./flow-shared-backing.test.mjs";
