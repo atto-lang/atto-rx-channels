@@ -20,3 +20,17 @@ Local Node 22.16.0: `node --test test/flow-port-model.test.mjs` passed 16/16 tes
 - atto-compilers-parity-testing #88: separate draft replay-stream reference; no executed guest equivalence claim.
 
 All twelve discovered source repositories remain unverified for this candidate: Java, LLVM, Rust, .NET, WASM, Forge, Cranelift, JS, Wasmtime, realtime, HDL and self-hosted Atto (applicable runtime profiles must be reconciled with the canonical backend inventory). Require common .atto traces for capacity-zero rendezvous, cancel-during-drain, abort-before-observe, duplicate ACK, stale generation and ownership retirement; report unsupported separately from passed. Model-only evidence cannot promote a backend. No private transfer; source workflow job listings for the original draft returned no jobs, so admission failure cause remains unconfirmed.
+
+## Bounded pull-stage fusion reference (candidate)
+
+The checked-in `test/flow-fusion-reference.test.mjs` compares two execution interpretations: nested lazy pull stages and a single fused pull loop. Both use the same primitive source and callback definitions so the check isolates differences in scheduling, pull count and stage ordering, not callback implementation equivalence. Seven operator variants (map, filter, filter_map, skip-one, take-zero, take-one, checked map with explicit error), sequences of up to three stages, inputs of up to three integers from {-1,0,1,2}, and demand/cancellation limits {0,1,2,4} cover 400 graphs × 85 input sequences × 4 limits = 136,000 cases. Direct JS execution of the checker passed all cases before commit. The existing model entrypoint imports the test. Exact new test blob: cfd0f840773501167c6ae9ee51315c621f086056.
+
+Compare the full observable event sequence including callback invocation order and source pull/EOF events; check no source pull before demand and no output above the demand limit. A filter skip consumes an upstream item but not a downstream delivery credit. Exhausted take suppresses further pulls, including take-zero. Callback failure must terminate rather than be silently dropped. This is finite sequential equivalence only: no actual generated-code fusion, ownership checker, scheduler, concurrent callback, byte-accounting composition, arbitrary function proof, or guest runtime is exercised.
+
+Backend adoption targets (not support claims):
+- Java #641 and LLVM #316: separate typed ActorStream pipelines; preserve completion, actor boundaries and supervision; do not fuse actor side effects or cross isolation boundaries based on this reference.
+- Rust #262: in-guest async runtime/Rx fallback; #515 typed stream admission. Require guest traces and unchanged compile-negative behavior before enabling optimizations.
+- .NET, WASM, Forge, Cranelift, JS, Wasmtime, realtime, HDL and self-hosted Atto: same observable trace vectors when the profile supports these operations; unsupported profiles must fail closed.
+- Rx Channels #10/#11/#13 and legacy #12/#14/#20: reconcile filter_map, skip/take and credit semantics; do not silently replace existing terminal encoding or claim guest parity.
+
+Prior head 8b76b3d0e2f442a91124c9d4e9c66347881c2c46 has successful source-free model run 47609128429 (7 reported successful job steps) and setup-contract run 47609128446 (6 reported successful steps). Connector omitted runner allocation metadata; independent full receipt is incomplete. Those runs are not candidate-head CI or guest proof. No private transfer was performed.
