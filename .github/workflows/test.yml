@@ -28,8 +28,8 @@ jobs:
       - name: Fetch exact public compiler commit and tree (no private credentials)
         env:
           GIT_TERMINAL_PROMPT: '0'
-          EXPECTED_COMPILER: 3524a7cc8cb1a2a9214e6fdfe0927a735e7f5a05
-          EXPECTED_TREE: cc57423ec414a93135208c26c9fbb3e60d9a3c86
+          EXPECTED_COMPILER: 418c1d69e5d5aa3a281adf317260b5eff6342b8a
+          EXPECTED_TREE: 4094ac21f99ae6b6970dc0e9ee92451ea371f94d
         run: |
           set -euo pipefail
           test "$(cat compiler.lock)" = "$EXPECTED_COMPILER"
@@ -45,6 +45,8 @@ jobs:
           git -C .work/oreslang-source.java log -1 --format='COMPILER_HEAD_TREE %H %T'
       - name: Build pinned compiler
         run: python3 scripts/setup.py
+      - name: Execute repaired compiler bounded-queue test
+        run: mvn -q -f .work/oreslang-source.java/pom.xml -Dtest=BoundedQueueSourceSurfaceTest test
       - name: Execute real Rx guest programs (exact output and rejection checks)
         run: |
           set -euo pipefail
