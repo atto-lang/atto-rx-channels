@@ -125,7 +125,7 @@ export class FlowPortModel {
   complete(generation=this.generation) {
     this._checkGeneration(generation);
     if (this.sealed) return {ok:false, reason:'terminal_already_selected'};
-    this.sealed = {kind:'complete'};
+    this.sealed = Object.freeze({kind:'complete'});
     this._dispatch();
     return {ok:true};
   }
@@ -143,7 +143,7 @@ export class FlowPortModel {
     // Already committed NEXT events remain charged until acknowledged.
     const cancelDraining = terminal.kind === 'cancelled' && this.sealed?.kind === 'complete' && !this.terminalDelivered;
     if (this.sealed && !cancelDraining) return {ok:false, reason:'terminal_already_selected'};
-    this.sealed = terminal;
+    this.sealed = Object.freeze(terminal);
     this.demand = 0;
     for (const value of this.queued) {
       this.chargedBytes -= value.bytes;
@@ -153,7 +153,8 @@ export class FlowPortModel {
     this._terminal();
     return {ok:true};
   }
-  terminal() {
+  terminal(generation=this.generation) {
+    this._checkGeneration(generation);
     return this.terminalDelivered ? this.sealed : null;
   }
   get quiescent() { return this.queued.length === 0 && this.inFlight.size === 0 && this.ready.length === 0 && this.chargedBytes === 0; }

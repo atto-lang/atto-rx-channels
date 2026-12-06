@@ -32,3 +32,24 @@ test('normal completion revokes unused demand only when terminal becomes visible
   const empty = new FlowPortModel();empty.request(2);empty.complete();
   assert.equal(empty.demand,0);
 });
+
+test('terminal envelope is immutable and generation-fenced', () => {
+  for (const kind of ['complete','cancelled','error']) {
+    const p = new FlowPortModel();
+    const g = p.generation;
+    const error = {message:'failure'};
+    if (kind === 'complete') p.complete(g);
+    else if (kind === 'cancelled') p.cancel(g);
+    else p.fail(error,g);
+    const event = p.terminal(g);
+    assert.equal(event.kind,kind);
+    assert.ok(Object.isFrozen(event));
+    assert.throws(()=>{event.kind='other'},TypeError);
+    assert.throws(()=>{event.error='other'},TypeError);
+    assert.equal(p.terminal(g).kind,kind);
+    if(kind==='error') assert.equal(event.error,error);
+    assert.equal(p.restart(g).ok,true);
+    assert.throws(()=>p.terminal(g),/stale generation/);
+    assert.equal(p.terminal(),null);
+  }
+});
