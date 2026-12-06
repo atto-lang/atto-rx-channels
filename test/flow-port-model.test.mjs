@@ -162,3 +162,5 @@ import "./flow-graph-conservation.test.mjs";
 import "./flow-broadcast-conservation.test.mjs";
 
 import "./flow-cycle-progress.test.mjs";
+
+import "./flow-expansion-conservation.test.mjs";
