@@ -80,6 +80,9 @@ define class Subscription<T> as
       if !(try writech self.pulling, true); then
         return Err("only one outstanding next() is allowed");
       fi
+    } catch (err) {
+      // Preserve the original failure; finally owns the only state_busy release.
+      throw err;
     } finally {
       try readch self.state_busy;
     }
