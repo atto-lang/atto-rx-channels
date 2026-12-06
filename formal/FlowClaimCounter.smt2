@@ -1,0 +1,50 @@
+; Aggregate Java mailbox-claim counter abstraction, mathematical Int.
+; Claim CAS and counter increment occur under the session monitor. Abort/mark
+; CAS and decrement can be separated. Trusted callers settle their own claim.
+(set-logic ALL)
+(declare-datatype State ((S (r Int) (u Int) (p Int) (c Int))))
+(declare-const K Int)
+(assert (> K 0))
+; r=claimed frames, u=claim increment pending under monitor (0 or 1),
+; p=successful abort/mark transitions awaiting decrement, c=counter.
+(define-fun valid ((s State)) Bool
+ (and (<= 0 (r s) K) (<= 0 (u s) 1) (<= (u s) (r s))
+      (>= (p s) 0) (>= (c s) 0) (= (c s) (+ (- (r s) (u s)) (p s)))))
+; An existing claimed frame can settle while another claim holds the monitor.
+; The new claim is not returned to its owner until its increment completes.
+(define-fun step ((s State) (op Int)) State
+ (ite (and (= op 0) (= (u s) 0) (< (r s) K))
+      (S (+ (r s) 1) 1 (p s) (c s))
+ (ite (and (= op 1) (= (u s) 1))
+      (S (r s) 0 (p s) (+ (c s) 1))
+ (ite (and (= op 2) (> (r s) (u s)))
+      (S (- (r s) 1) (u s) (+ (p s) 1) (c s))
+ (ite (and (= op 3) (> (p s) 0))
+      (S (r s) (u s) (- (p s) 1) (- (c s) 1)) s)))))
+(define-fun fence-ok ((s State)) Bool (and (= (u s) 0) (= (c s) 0)))
+(declare-const s State)
+(declare-const op Int)
+(define-fun t () State (step s op))
+(echo "initial-valid")
+(push) (assert (not (valid (S 0 0 0 0)))) (check-sat) (pop)
+(echo "inductive-invariant")
+(push) (assert (valid s)) (assert (not (valid t))) (check-sat) (pop)
+(echo "fence-implies-quiescent-claims")
+(push) (assert (valid s)) (assert (fence-ok s)) (assert (or (> (r s) 0) (> (p s) 0))) (check-sat) (pop)
+(echo "pending-increment-blocks-fence")
+(push) (assert (valid s)) (assert (= (u s) 1)) (assert (fence-ok s)) (check-sat) (pop)
+(echo "pending-decrement-blocks-fence")
+(push) (assert (valid s)) (assert (> (p s) 0)) (assert (fence-ok s)) (check-sat) (pop)
+(echo "decrement-never-underflows")
+(push) (assert (valid s)) (assert (= op 3)) (assert (> (p s) 0)) (assert (<= (c s) 0)) (check-sat) (pop)
+(echo "settlement-cannot-release-unreturned-claim")
+(push) (assert (valid s)) (assert (= op 2)) (assert (= (r s) (u s))) (assert (distinct t s)) (check-sat) (pop)
+(echo "claim-capacity-preserved")
+(push) (assert (valid s)) (assert (> (r t) K)) (check-sat) (pop)
+(echo "negative-fence-ignores-monitor")
+(push) (assert (valid s)) (assert (= (c s) 0)) (assert (> (r s) 0)) (check-sat) (pop)
+(echo "negative-counter-limited-only-by-frame-capacity")
+(push) (assert (valid s)) (assert (> (c s) K)) (check-sat) (pop)
+(echo "positive-old-settlement-overlaps-new-claim")
+(push) (assert (= K 1))
+(assert (= (step (step (step (step (S 0 0 0 0) 0) 1) 2) 0) (S 1 1 1 1))) (check-sat) (pop)
