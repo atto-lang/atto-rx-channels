@@ -90,3 +90,26 @@ const c={"bytes":3,"slots":2,"flight":2,"credits":2,"grants":2,"items":[1,2]};
 assert.throws(()=>explore(c,'early_free'),/physical lifetime mismatch/);
 assert.throws(()=>explore(c,'duplicate_ack'),/reference count mismatch/);
 });
+
+// Conditional drain proof: only cancel/ACK transitions after shutdown begins.
+// The natural-number rank counts active subscribers plus live leases.
+function drainRank(s){return s.active.filter(Boolean).length+s.leases.filter(l=>l.state!=="released").length}
+
+function checkDrainReachability(c,mutant=""){
+ const first=initial(),q=[first],seen=new Set([JSON.stringify(first)]);let checked=0,drainEdges=0,maxRank=0;
+ for(let i=0;i<q.length;i++){
+  const s=q[i],rank=drainRank(s),all=successors(s,c);
+  maxRank=Math.max(maxRank,rank);checked++;
+  const drain=all.filter(x=>x.name.startsWith("cancel:")||x.name.startsWith("ack:")).filter(x=>mutant!=="lost_ack"||!x.name.startsWith("ack:"));
+  if(rank>0&&!drain.length)throw Error("nonquiescent state has no drain transition");
+  if(rank===0&&(s.bytes!==0||s.allocs.some(a=>!a.freed)||s.credits.some(x=>x!==0)))throw Error("zero rank retains resource");
+  for(const {state:t} of drain){drainEdges++;if(drainRank(t)>=rank)throw Error("drain does not decrease rank")}
+  for(const {state:t} of all){const k=JSON.stringify(t);if(!seen.has(k)){seen.add(k);q.push(t)}}
+ }
+ return {checked,drainEdges,maxRank};
+}
+
+function verifyDrain(){const total={configs:0,checked:0,drainEdges:0,maxRank:0};for(const bytes of [1,2,3])for(const slots of [1,2])for(const flight of [1,2])for(const credits of [1,2]){const r=checkDrainReachability({bytes,slots,flight,credits,grants:2,items:[1,2]});total.configs++;total.checked+=r.checked;total.drainEdges+=r.drainEdges;total.maxRank=Math.max(total.maxRank,r.maxRank)}return total}
+
+test('shared backing: every reachable state admits finite cancellation/ACK drain',()=>assert.deepEqual(verifyDrain(),{"configs":24,"checked":8936,"drainEdges":12972,"maxRank":6}));
+test('drain negative control detects missing acknowledgement progress',()=>assert.throws(()=>checkDrainReachability({bytes:3,slots:2,flight:2,credits:2,grants:2,items:[1,2]},'lost_ack'),/no drain transition/));
