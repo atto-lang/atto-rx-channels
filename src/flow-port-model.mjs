@@ -83,7 +83,7 @@ export class FlowPortModel {
   request(n, generation=this.generation) {
     this._checkGeneration(generation);
     positive(n, 'demand');
-    if (this.sealed?.kind !== undefined && this.terminalDelivered) return {ok:false, reason:'terminal'};
+    if (this.sealed && (this.sealed.kind !== 'complete' || this.terminalDelivered)) return {ok:false, reason:'terminal'};
     if (n > this.maxDemand - this.demand) return {ok:false, reason:'demand_overflow'};
     this.demand += n;
     this._dispatch();
@@ -133,8 +133,12 @@ export class FlowPortModel {
   }
   cancel() { return this._abort({kind:'cancelled'}); }
   _abort(terminal) {
-    if (this.sealed) return {ok:false, reason:'terminal_already_selected'};
+    // A downstream cancellation may supersede completion while it is draining.
+    // Already committed NEXT events remain charged until acknowledged.
+    const cancelDraining = terminal.kind === 'cancelled' && this.sealed?.kind === 'complete' && !this.terminalDelivered;
+    if (this.sealed && !cancelDraining) return {ok:false, reason:'terminal_already_selected'};
     this.sealed = terminal;
+    this.demand = 0;
     for (const value of this.queued) {
       this.chargedBytes -= value.bytes;
       value.drop(PORT_AUTHORITY);
