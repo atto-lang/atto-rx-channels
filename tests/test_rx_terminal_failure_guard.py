@@ -4,6 +4,7 @@ Host-only admission test. It does not prove guest-language runtime behavior.
 """
 from pathlib import Path
 import unittest
+from terminal_guard import check_failure_regions, failure_regions
 
 SOURCE = Path(__file__).resolve().parents[1] / "src" / "rx.ores"
 
@@ -13,17 +14,11 @@ class SubscriptionFailureAdmission(unittest.TestCase):
         subscription = text.split("define class Subscription<T> as", 1)[1].split(
             "define class Observable<T> as", 1
         )[0]
-        caught = subscription.split("} catch (err) {", 1)[1].split(
-            "} finally {", 1
-        )[0]
-        self.assertNotIn(
-            "self.claim_finished();", caught,
-            "P0: upstream failure must never transition to COMPLETE"
-        )
-        self.assertIn(
-            "self.claim_failed();", caught,
-            "P0: use distinct failure terminal claim"
-        )
+        next_method = subscription.split("pub next_result(): Result<Option<T>, Object>", 1)[1].split("pub next(): Option<T>", 1)[0]
+        _, _, caught = failure_regions(next_method)
+        self.assertNotIn("self.claim_finished();", caught)
+        self.assertIn("self.claim_failed();", caught)
+        check_failure_regions(next_method)
 
     def test_unsettled_unwind_must_not_claim_complete(self):
         text = SOURCE.read_text(encoding="utf-8")
@@ -93,14 +88,9 @@ class SubscriptionFailureAdmission(unittest.TestCase):
             "pub next_result(): Result<Option<T>, Object>", 1
         )[1].split("pub next(): Option<T>", 1)[0]
 
-        self.assertGreaterEqual(next_method.count("val bool failed_now = self.claim_failed();"), 2)
-        self.assertGreaterEqual(next_method.count("if !failed_now; then"), 2)
-        self.assertGreaterEqual(next_method.count("return Ok(None);"), 2)
-        self.assertLess(
-            next_method.index("val bool failed_now = self.claim_failed();"),
-            next_method.index("return Err(err);"),
-            "ordinary upstream error may be returned only after winning FAILED"
-        )
+        # Check each upstream error branch separately; an admission exception
+        # is not an upstream terminal event and must not reacquire state_busy.
+        check_failure_regions(next_method)
 
     def test_failure_status_is_never_natural_complete(self):
         text = SOURCE.read_text(encoding="utf-8")
