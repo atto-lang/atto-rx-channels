@@ -63,9 +63,16 @@ real terminal outcome rather than a fabricated “missing request” error.
 
 ## Ownership boundaries
 
-The frame channel is private and carries only
-`Result<Option<T>,E>`. The compiler pin is Java stack #1193 + #1218 head
-`3d5fe12329b8fc45249a87b836e9431e3ab89893`, which rejects concrete recursively nested callables, opaque `Object`, and runtime capabilities from `Channel<T>` payloads, including Channel/Future/mutex/iterator/select state hidden inside nominal fields. Generic substitution soundness is implemented by draft Java #1218 using inferred data-only obligations; explicit `T: data`-style syntax remains future ergonomics.
+The frame channel is private and carries only `Result<Option<T>,E>`.
+The historical dependency is the migrated Java stack
+[#831](https://github.com/atto-lang/atto-source.java/pull/831) +
+[#843](https://github.com/atto-lang/atto-source.java/pull/843) (formerly #1193 +
+#1218 in the archived repository), head `3d5fe12329b8fc45249a87b836e9431e3ab89893`.
+It proposes recursively data-only payload admission and inferred generic obligations.
+The actual current `compiler.lock` is `3524a7cc8cb1a2a9214e6fdfe0927a735e7f5a05`,
+a different lineage. No equivalence or guest admission is established by these
+references. Preserve the current pin and require exact compiled positive and
+negative fixtures before asserting compatibility.
 
 Consumer cancellation never closes or cancels an unrelated producer Future,
 actor, or external channel. Live CreditPipe, Channel, subscription, iterator and
@@ -75,7 +82,7 @@ scheduler/select capabilities remain execution-domain local.
 
 This is still a draft. Before promotion:
 
-- execute the stacked Java #1218 exact head (including #1193) and full JDK25 Maven verification;
+- reconcile the migrated Java #831/#843 contracts with the actual locked compiler; execute full JDK25 Maven verification and the exact guest fixture suite;
 - execute this exact Rx head under its exact `compiler.lock`;
 - stress cancel vs frame commit, terminal vs cancel, cap=0/cap=1 and teardown;
 - prove actor/async boundary rejection of live transport/cursor state;
@@ -84,4 +91,7 @@ This is still a draft. Before promotion:
   `Result<Option<T>, Option<E>>`.
 
 The checked-in Python reference model is host-only invariant evidence, not
-Oreslang compiler/runtime evidence.
+Oreslang compiler/runtime evidence. It abstracts successful buffered commit as
+part of publication, while capacity-zero commit occurs during read. Discarding a
+cancelled frame in the model is logical suppression, not proof of physical
+payload reclamation or a scheduler race proof.
