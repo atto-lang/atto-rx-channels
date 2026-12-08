@@ -69,10 +69,14 @@ The historical dependency is the migrated Java stack
 [#843](https://github.com/atto-lang/atto-source.java/pull/843) (formerly #1193 +
 #1218 in the archived repository), head `3d5fe12329b8fc45249a87b836e9431e3ab89893`.
 It proposes recursively data-only payload admission and inferred generic obligations.
-The actual current `compiler.lock` is `3524a7cc8cb1a2a9214e6fdfe0927a735e7f5a05`,
-a different lineage. No equivalence or guest admission is established by these
-references. Preserve the current pin and require exact compiled positive and
-negative fixtures before asserting compatibility.
+The current diagnostic `compiler.lock` is `418c1d69e5d5aa3a281adf317260b5eff6342b8a`, tree
+`4094ac21f99ae6b6970dc0e9ee92451ea371f94d`, the direct test-only successor of `3524a7cc8cb1a2a9214e6fdfe0927a735e7f5a05`.
+The previous exact-pin run 47994748209 failed Maven testCompile because two
+imports were absent from BoundedQueueSourceSurfaceTest. The successor adds
+only those imports; no compiler production source or test assertion changes.
+Historical run 47681853873 on the successor built the compiler but failed
+bounded-queue typed-throw parsing and Rx try/finally parsing. Both material
+checks remain required; neither is waived. No guest compatibility is claimed.
 
 Consumer cancellation never closes or cancels an unrelated producer Future,
 actor, or external channel. Live CreditPipe, Channel, subscription, iterator and
