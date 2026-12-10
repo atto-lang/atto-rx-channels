@@ -16,7 +16,7 @@ test('stale completion, failure, cancellation and restart cannot mutate a succes
   }
   const [e] = p.takeReady(p.generation);
   assert.equal(e.value,v);
-  assert.equal(p.ack(e.ticket,e.generation).ok,true);
+  assert.equal(p.ack(e).ok,true);
 });
 
 test('normal completion revokes unused demand only when terminal becomes visible', () => {
@@ -28,7 +28,7 @@ test('normal completion revokes unused demand only when terminal becomes visible
   assert.equal(p.terminal().kind,'complete');
   assert.equal(p.demand,0);
   assert.equal(p.chargedBytes,1);
-  p.ack(e.ticket);assert.equal(p.quiescent,true);
+  p.ack(e);assert.equal(p.quiescent,true);
   const empty = new FlowPortModel();empty.request(2);empty.complete();
   assert.equal(empty.demand,0);
 });
