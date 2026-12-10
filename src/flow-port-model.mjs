@@ -39,6 +39,8 @@ export class OwnedValue {
 }
 
 export class FlowPortModel {
+  // Object identity binds the receipt to this exact port and dispatch.
+  #deliveryTickets = new WeakMap();
   constructor({capacity=2, maxBytes=1024, maxInFlight=2, maxDemand=1024}={}) {
     this.capacity = nonnegative(capacity, 'capacity');
     this.maxBytes = positive(maxBytes, 'maxBytes');
@@ -70,20 +72,23 @@ export class FlowPortModel {
     const ticket = this.nextTicket++;
     this.demand--;
     value.deliver(PORT_AUTHORITY);
+    const event = Object.freeze({ticket, value, generation: this.generation});
+    this.#deliveryTickets.set(event, ticket);
     this.inFlight.set(ticket, {value, generation: this.generation, observed:false});
-    this.ready.push({ticket, value, generation: this.generation});
+    this.ready.push(event);
   }
   _terminal() {
     if (this.sealed && this.queued.length === 0 && this.ready.length === 0 && !this.terminalDelivered) {
       // Logically terminal after all NEXT deliveries have been admitted.
       // Physical reclamation still waits for inFlight acknowledgements.
+      this.demand = 0; // no future NEXT can consume residual credit
       this.terminalDelivered = true;
     }
   }
   request(n, generation=this.generation) {
     this._checkGeneration(generation);
     positive(n, 'demand');
-    if (this.sealed?.kind !== undefined && this.terminalDelivered) return {ok:false, reason:'terminal'};
+    if (this.sealed && (this.sealed.kind !== 'complete' || this.terminalDelivered)) return {ok:false, reason:'terminal'};
     if (n > this.maxDemand - this.demand) return {ok:false, reason:'demand_overflow'};
     this.demand += n;
     this._dispatch();
@@ -111,30 +116,40 @@ export class FlowPortModel {
     this._terminal();
     return out;
   }
-  ack(ticket, generation=this.generation) {
-    this._checkGeneration(generation);
+  ack(event) {
+    const ticket = this.#deliveryTickets.get(event);
     const item = this.inFlight.get(ticket);
-    if (!item || item.generation !== generation) return {ok:false, reason:'unknown_ticket'};
+    if (!item || item.generation !== this.generation) return {ok:false, reason:'unknown_ticket'};
     if (!item.observed) return {ok:false, reason:'not_observed'};
+    this.#deliveryTickets.delete(event);
     this.inFlight.delete(ticket);
     this.chargedBytes -= item.value.bytes;
     this._dispatch();
     return {ok:true};
   }
-  complete() {
+  complete(generation=this.generation) {
+    this._checkGeneration(generation);
     if (this.sealed) return {ok:false, reason:'terminal_already_selected'};
-    this.sealed = {kind:'complete'};
+    this.sealed = Object.freeze({kind:'complete'});
     this._dispatch();
     return {ok:true};
   }
-  fail(error) {
+  fail(error, generation=this.generation) {
+    this._checkGeneration(generation);
     if (error === undefined) throw new TypeError('explicit error required');
     return this._abort({kind:'error', error});
   }
-  cancel() { return this._abort({kind:'cancelled'}); }
+  cancel(generation=this.generation) {
+    this._checkGeneration(generation);
+    return this._abort({kind:'cancelled'});
+  }
   _abort(terminal) {
-    if (this.sealed) return {ok:false, reason:'terminal_already_selected'};
-    this.sealed = terminal;
+    // A downstream cancellation may supersede completion while it is draining.
+    // Already committed NEXT events remain charged until acknowledged.
+    const cancelDraining = terminal.kind === 'cancelled' && this.sealed?.kind === 'complete' && !this.terminalDelivered;
+    if (this.sealed && !cancelDraining) return {ok:false, reason:'terminal_already_selected'};
+    this.sealed = Object.freeze(terminal);
+    this.demand = 0;
     for (const value of this.queued) {
       this.chargedBytes -= value.bytes;
       value.drop(PORT_AUTHORITY);
@@ -143,11 +158,13 @@ export class FlowPortModel {
     this._terminal();
     return {ok:true};
   }
-  terminal() {
+  terminal(generation=this.generation) {
+    this._checkGeneration(generation);
     return this.terminalDelivered ? this.sealed : null;
   }
   get quiescent() { return this.queued.length === 0 && this.inFlight.size === 0 && this.ready.length === 0 && this.chargedBytes === 0; }
-  restart() {
+  restart(generation=this.generation) {
+    this._checkGeneration(generation);
     if (!this.sealed || !this.quiescent) return {ok:false, reason:'not_quiescent'};
     if (!Number.isSafeInteger(this.generation + 1)) return {ok:false, reason:'generation_exhausted'};
     this.generation++;

@@ -16,3 +16,31 @@ jobs:
           node-version: '22'
       - name: Execute model tests (NOT AttoLang guest execution)
         run: node --test test/flow-port-model.test.mjs
+  formal-only:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Z3 and report solver version
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y z3
+          z3 --version
+      - name: Check abstract callback and finite-width counter proofs (NOT guest execution)
+        run: |
+          python3 scripts/check-flow-callback-fence.py
+          python3 scripts/check-flow-counter-bounds.py
+          python3 scripts/check-flow-multi-slot.py
+          python3 scripts/check-flow-refcount-bounds.py
+          python3 scripts/check-flow-ticket-slots.py
+          python3 scripts/check-flow-allocation-reuse.py
+          python3 scripts/check-flow-refinement.py
+          python3 scripts/check-flow-claim-counter.py
+          receipt="$(mktemp)"
+          trap 'rm -f "$receipt"' EXIT
+          z3 -smt2 formal/FlowAckIdentity.smt2 > "$receipt"
+          diff -u formal/FlowAckIdentity.expected "$receipt"
+          receipt="$(mktemp)"
+          trap 'rm -f "$receipt"' EXIT
+          z3 -smt2 formal/FlowFiniteTicketBudget.smt2 > "$receipt"
+          diff -u formal/FlowFiniteTicketBudget.expected "$receipt"
