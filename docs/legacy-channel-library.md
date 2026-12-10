@@ -196,3 +196,9 @@ The historical native TestSuite is preserved under `docs/repros/native_rx_async_
 `filter_map(Observable<A>, Fnc<A, Option<B>>)` is pull-driven: None skips an item, not the subscription. The adapter uses the hardened upstream `next_result()` and forwards ordinary upstream and callback errors through `pull_result()`, without a background pump or implicit Result-to-terminal conversion. Cancellation uses the existing disposal path. The compatibility `pull()` wrapper retains the same behavior as other operators. Postfix `?` in a callback exits that callback, not the subscription. No cross-domain or multicast behavior is introduced. Compiler-pinned guest execution and cancellation/error regressions are still required before claiming support.
 
 Integration note: retain the explicit compiler-pinned guest execution, callback failure and cancellation gates. No typed-throw interoperability or new backend support is certified.
+
+## Draft skip operator and prototype evaluation
+
+`skip(source, count)` rejects negative counts at factory construction, consumes only on downstream demand, and preserves typed upstream failures through `next_result()`. See [prototype evaluation](PROTOTYPE_EVALUATION.md) and [historical CI receipt policy](EXACT_GITHUB_RUN_EVIDENCE_V1.md). Guest compiler execution is required; source-free receipt tests are not guest evidence. The obsolete legacy workflow is not restored.
+
+Integration note: both operator and raw-channel fixtures remain experimental until executed against the current compiler.lock. Existing release and guest-test gates are unchanged.
