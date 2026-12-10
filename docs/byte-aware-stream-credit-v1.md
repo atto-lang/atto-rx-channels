@@ -154,3 +154,33 @@ The previous exact allocation-reuse head b4b151c639d61cea6196e36efea9a5a2e67e2cf
 Run `python3 scripts/check-flow-claim-counter.py`. Locally executed libz3: FLOW_CLAIM_COUNTER_PASS safety=8 witnesses=3. Exact tested model blob f2801f5d77107cdfe0151161fb13566403b3058e and runner blob 9d292792133adbf50a9a587771fc6a8796fc98f4. This eighth formal gate abstracts the Java routing session claim protocol (Java #796/#800 source blob c56d138d35394f318aa6527e44c63455ff1af8a9), rather than assuming atomic claim and counter updates.
 
 Mathematical integer state: r claimed frames, u pending counter increment under the session monitor (zero or one), p successful settlements awaiting decrement, c stored count. Inductive invariant c = r - u + p. A fence is eligible only when it can acquire the monitor and c=0. Under the trusted-call assumption that a claim cannot be settled before its increment completes, fence eligibility implies both zero claims and zero pending decrements. Every successful settlement must contribute exactly one decrement; the arithmetic invariant precludes underflow in the abstract model. SAT witnesses demonstrate that checking the counter alone without the monitor is unsafe, and that live frame capacity alone does not bound the counter when decrements lag. A concrete reachable trace shows an old settlement overlapping a fresh claim at capacity one. These are abstract obligations and witnesses, not evidence of an exploitable production overflow. A separate bound on in-flight settlement operations and actual machine-width reasoning are needed; trusted callback ownership, Java memory-model refinement, full runtime admission and liveness are not proven. The previous refinement commit 93ee03c036a69ced133b857dcec70b5741e96ec2 reported both CI workflows successful; fresh CI required.
+
+
+## Exact delivery-receipt acknowledgment (reference model)
+
+The former `ack(ticket, generation)` accepted matching local counters from
+another port. Two independent one-slot ports both issued ticket 1, generation
+1; acknowledging the second port using the first port's numeric fields
+incorrectly retired the second port's bytes. This was reproduced directly
+against the prior model blob `fce3e80a68cf075c01f4630a564178337ff01f1f`.
+
+The reference-only API now uses `ack(event)` where event is the exact frozen
+delivery receipt returned by `takeReady()`. A private per-port WeakMap binds
+receipt identity to the outstanding ticket. Unknown, foreign, cloned, numeric,
+retired and duplicate receipts stutter; a known but not-yet-observed receipt
+still cannot retire credit. The authenticated receipt is removed at retirement.
+Generation and monotone counter fences remain. This is a change to the
+JavaScript reference API, NOT a ratification/change of the guest wire ABI.
+The model's public inspection fields and synchronous reference operations
+remain trusted instrumentation; it is not an adversarial JS sandbox or
+a concurrent runtime.
+
+Direct JS isolate execution of exact fetched/modified model and selected
+port/exhaustive/generation tests with an assertion shim: 21/21 test groups,
+354,294 depth-five traces and 17,499,895 assertion evaluations passed.
+All four updated files were reread byte-for-byte from the PR branch.
+This is not Node's native test runner, full imported suite execution, SMT
+refinement, hosted exact-head CI, compiled guest execution, or backend parity.
+Require production handles to bind port identity, generation and delivery
+identity in the actual runtime, including delayed/duplicate/foreign ACK,
+cancellation and native physical teardown. No private transfer.
