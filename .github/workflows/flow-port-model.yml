@@ -36,3 +36,7 @@ jobs:
           python3 scripts/check-flow-allocation-reuse.py
           python3 scripts/check-flow-refinement.py
           python3 scripts/check-flow-claim-counter.py
+          receipt="$(mktemp)"
+          trap 'rm -f "$receipt"' EXIT
+          z3 -smt2 formal/FlowAckIdentity.smt2 > "$receipt"
+          diff -u formal/FlowAckIdentity.expected "$receipt"

@@ -184,3 +184,7 @@ refinement, hosted exact-head CI, compiled guest execution, or backend parity.
 Require production handles to bind port identity, generation and delivery
 identity in the actual runtime, including delayed/duplicate/foreign ACK,
 cancellation and native physical teardown. No private transfer.
+
+### Symbolic receipt identity and exact credit settlement
+
+FlowAckIdentity.smt2 proves eight safety obligations by UNSAT counterexample search: accounting preservation, foreign owner and stale epoch/serial stutter, unobserved stutter, exact debit and other-port frame preservation, duplicate stutter, successor-epoch stutter. Three SAT weakened-guard/debit witnesses and one valid-local-ACK witness prevent vacuous success. Actual local libz3 execution returned eight UNSAT and four SAT results; verified blob 957633959342c752a2570b2b96b2d720ed0a444f. CI compares the complete transcript. The serialized two-port abstraction has arbitrary nonnegative integer budgets and one distinguished receipt per port plus arbitrary other retained bytes. Assumes receipt provenance and exact arithmetic; not a proof of JavaScript WeakMap behavior, concurrent memory ordering, actual physical reclamation, or guest/ABI equivalence.
