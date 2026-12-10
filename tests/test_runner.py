@@ -75,6 +75,7 @@ class RunnerInventory(unittest.TestCase):
         self.assertNotIn('All Rx programs passed.', result.stdout)
 
 
+    def test_empty_suite_rejected_before_compiler(self):
         self.rejected('inventory must not be empty')
 
     def test_missing_expectation_rejected_before_compiler(self):
