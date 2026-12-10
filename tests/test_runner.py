@@ -59,6 +59,22 @@ class RunnerInventory(unittest.TestCase):
         self.assertIn('PASS case',result.stdout)
         self.assertTrue(self.marker.exists())
 
+    def test_library_failures_do_not_mask_other_diagnostics_or_pass_suite(self):
+        self.seed()
+        (self.root/'src/reject_a.ores').write_text('fixture')
+        (self.root/'src/reject_b.ores').write_text('fixture')
+        (self.root/'examples').mkdir()
+        (self.root/'examples/reject_demo.ores').write_text('fixture')
+        result = self.run_script()
+        self.assertNotEqual(result.returncode, 0, result.stdout)
+        for path in ('src/reject_a.ores', 'src/reject_b.ores',
+                     'examples/reject_demo.ores'):
+            self.assertIn('FAIL ' + path + ':', result.stderr)
+        self.assertIn('3 failing Rx programs:', result.stderr)
+        self.assertIn('PASS case', result.stdout)
+        self.assertNotIn('All Rx programs passed.', result.stdout)
+
+
     def test_empty_suite_rejected_before_compiler(self):
         self.rejected('inventory must not be empty')
 
