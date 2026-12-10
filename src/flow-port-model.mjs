@@ -39,6 +39,8 @@ export class OwnedValue {
 }
 
 export class FlowPortModel {
+  // Object identity binds the receipt to this exact port and dispatch.
+  #deliveryTickets = new WeakMap();
   constructor({capacity=2, maxBytes=1024, maxInFlight=2, maxDemand=1024}={}) {
     this.capacity = nonnegative(capacity, 'capacity');
     this.maxBytes = positive(maxBytes, 'maxBytes');
@@ -70,8 +72,10 @@ export class FlowPortModel {
     const ticket = this.nextTicket++;
     this.demand--;
     value.deliver(PORT_AUTHORITY);
+    const event = Object.freeze({ticket, value, generation: this.generation});
+    this.#deliveryTickets.set(event, ticket);
     this.inFlight.set(ticket, {value, generation: this.generation, observed:false});
-    this.ready.push({ticket, value, generation: this.generation});
+    this.ready.push(event);
   }
   _terminal() {
     if (this.sealed && this.queued.length === 0 && this.ready.length === 0 && !this.terminalDelivered) {
@@ -112,11 +116,12 @@ export class FlowPortModel {
     this._terminal();
     return out;
   }
-  ack(ticket, generation=this.generation) {
-    this._checkGeneration(generation);
+  ack(event) {
+    const ticket = this.#deliveryTickets.get(event);
     const item = this.inFlight.get(ticket);
-    if (!item || item.generation !== generation) return {ok:false, reason:'unknown_ticket'};
+    if (!item || item.generation !== this.generation) return {ok:false, reason:'unknown_ticket'};
     if (!item.observed) return {ok:false, reason:'not_observed'};
+    this.#deliveryTickets.delete(event);
     this.inFlight.delete(ticket);
     this.chargedBytes -= item.value.bytes;
     this._dispatch();
