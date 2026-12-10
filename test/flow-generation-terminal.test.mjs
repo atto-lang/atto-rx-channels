@@ -53,3 +53,73 @@ test('terminal envelope is immutable and generation-fenced', () => {
     assert.equal(p.terminal(),null);
   }
 });
+
+test('finite ticket budget conserves queued reservations across drain, abort and restart', () => {
+  const max = Number.MAX_SAFE_INTEGER;
+  let profiles = 0;
+  for (let cap=0; cap<=4; cap++) for (let flight=1; flight<=3; flight++)
+    for (let remaining=1; remaining<=4; remaining++) for (const terminal of ['complete','cancelled','error']) {
+      const p = new FlowPortModel({capacity:cap,maxInFlight:flight,maxBytes:20});
+      p.nextTicket = max-remaining+1; // trusted test instrumentation at finite boundary
+      const start = p.nextTicket;
+      p.request(flight);
+      const values = [];
+      const count = Math.min(remaining,cap+flight);
+      for (let i=0;i<count;i++) {
+        const v = new OwnedValue(i,1);
+        values.push(v);
+        assert.equal(p.offer(v).ok,true);
+      }
+      const rejected = new OwnedValue('rejected',1);
+      const before = p.snapshot();
+      assert.equal(p.offer(rejected).ok,false);
+      assert.equal(rejected.owner,'producer');
+      assert.deepEqual(p.snapshot(),before);
+      if (terminal==='complete') p.complete();
+      else if (terminal==='cancelled') p.cancel();
+      else p.fail('terminal error');
+      const seen = [];
+      for (let guard=0; !p.quiescent && guard<10; guard++) {
+        for (const e of p.takeReady()) {
+          seen.push(e);
+          assert.ok(Number.isSafeInteger(e.ticket));
+          assert.equal(e.ticket,start+seen.length-1);
+          assert.equal(p.ack(e).ok,true);
+        }
+        if (terminal==='complete') p.request(flight);
+      }
+      assert.equal(p.quiescent,true);
+      assert.equal(p.terminal().kind,terminal);
+      assert.equal(count,seen.length+values.filter(v=>v.owner==='dropped').length);
+      assert.equal(p.nextTicket,start+seen.length);
+      assert.equal(p.restart().ok,true);
+      for (const e of seen) assert.equal(p.ack(e).reason,'unknown_ticket');
+      for (let i=seen.length;i<remaining;i++) {
+        assert.equal(p.request(1).ok,true);
+        const value = new OwnedValue('successor',1);
+        assert.equal(p.offer(value).ok,true);
+        const [e] = p.takeReady();
+        assert.equal(e.ticket,start+i);
+        assert.ok(Number.isSafeInteger(e.ticket));
+        assert.equal(p.ack(e).ok,true);
+      }
+      assert.equal(p.nextTicket,max+1);
+      const last = new OwnedValue('exhausted',1);
+      const final = p.snapshot();
+      assert.equal(p.offer(last).reason,'ticket_exhausted');
+      assert.equal(last.owner,'producer');
+      assert.deepEqual(p.snapshot(),final);
+      profiles++;
+    }
+  assert.equal(profiles,180);
+});
+
+test('maximum generation rejects restart without resetting serial or terminal state', () => {
+  const p = new FlowPortModel();
+  p.generation = Number.MAX_SAFE_INTEGER;
+  p.complete();
+  const before=p.snapshot(), next=p.nextTicket;
+  assert.equal(p.restart().reason,'generation_exhausted');
+  assert.deepEqual(p.snapshot(),before);
+  assert.equal(p.nextTicket,next);
+});
