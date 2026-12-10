@@ -56,11 +56,19 @@ def run(args):
 
 TESTS = validate_cases(ROOT / 'tests', ('.out', '.err', '.check.err'))
 assert_pointerless()
-for source in checked_sources(ROOT / 'src'):
-    run(['--check', str(source)])
-for example in checked_sources(ROOT / 'examples'):
-    run(['--check', str(example)])
+# Inventory and pointerless preflight above still fail closed before any
+# compiler invocation. Once admitted, collect every independent check failure
+# rather than masking all other guest diagnostics behind the first library.
 failures = []
+for directory in ('src', 'examples'):
+    for path in checked_sources(ROOT / directory):
+        name = path.relative_to(ROOT).as_posix()
+        try:
+            run(['--check', str(path)])
+            print(f'PASS {name} (source check)', flush=True)
+        except (RuntimeError, subprocess.TimeoutExpired, OSError) as error:
+            failures.append(name)
+            print(f'FAIL {name}: {error}', file=sys.stderr, flush=True)
 for path in TESTS:
     try:
         check_error_file = path.with_suffix('.check.err')
@@ -89,7 +97,7 @@ for path in TESTS:
             raise RuntimeError(f'expected {expected!r}, got {actual!r}')
         print(f'PASS {path.stem}', flush=True)
     except (RuntimeError, subprocess.TimeoutExpired, OSError) as error:
-        failures.append(path.stem)
+        failures.append(path.relative_to(ROOT).as_posix())
         print(f'FAIL {path.stem}: {error}', file=sys.stderr, flush=True)
 
 if failures:
