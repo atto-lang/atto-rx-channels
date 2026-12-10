@@ -30,8 +30,8 @@ function checkTrace(config, trace) {
     } else if (op === 'ack') {
       const e = pending.shift();
       if (e) {
-        assert.equal(p.ack(e.ticket, e.generation).ok, true);
-        assert.equal(p.ack(e.ticket, e.generation).ok, false);
+        assert.equal(p.ack(e).ok, true);
+        assert.equal(p.ack(e).ok, false);
       } else assert.equal(p.ack(0).ok, false);
     } else if (op === 'complete') p.complete();
     else if (op === 'cancel' || op === 'fail') {
@@ -108,7 +108,7 @@ test('abort retires unused credit, but committed delivery remains charged until 
     assert.equal(p.terminal(), null);
     const [e] = p.takeReady();
     assert.equal(p.terminal().kind, kind);
-    assert.equal(p.ack(e.ticket).ok, true);
+    assert.equal(p.ack(e).ok, true);
     assert.equal(p.quiescent, true);
   }
 });
@@ -125,5 +125,5 @@ test('visible completion is immutable; draining cancellation preserves committed
   assert.equal(p.chargedBytes, 1);
   const [e] = p.takeReady(); assert.equal(e.value, committed);
   assert.equal(p.terminal().kind, 'cancelled');
-  assert.equal(p.ack(e.ticket).ok, true);
+  assert.equal(p.ack(e).ok, true);
 });
