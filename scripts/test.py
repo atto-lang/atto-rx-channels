@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check and run real .ores programs, with bounded execution and exact output."""
+"""Check and run real .atto and .ores programs, with bounded execution and exact output."""
 import os
 import re
 from pathlib import Path
@@ -37,12 +37,12 @@ def assert_pointerless():
                     sys.exit(f'{path}:{line}: forbidden {label}; use pointerless rt ownership semantics')
 
 def checked_sources(root):
-    # Validate all executable and regex-scanned .ores paths before opening them.
+    # Validate all executable and regex-scanned source paths before opening them.
     # Purely source-local preflight; this does not make a writable tree TOCTOU-safe.
     if root.is_symlink() or (root.exists() and not root.is_dir()):
         sys.exit(f'source directory must be a real directory: {root}')
     parent = root.resolve(strict=True) if root.exists() else None
-    for path in sorted(root.glob('*.ores')):
+    for path in sorted([*root.glob('*.atto'), *root.glob('*.ores')]):
         if (path.is_symlink() or not path.is_file() or
                 path.resolve(strict=True).parent != parent):
             sys.exit(f'source must be an in-tree regular file: {path}')
@@ -54,7 +54,7 @@ def run(args):
         raise RuntimeError(result.stdout + result.stderr)
     return result.stdout.strip()
 
-TESTS = validate_cases(ROOT / 'tests', ('.out', '.err', '.check.err'))
+TESTS = validate_cases(ROOT / 'tests', ('.out', '.err', '.check.err'), ('.atto', '.ores'))
 assert_pointerless()
 for source in checked_sources(ROOT / 'src'):
     run(['--check', str(source)])

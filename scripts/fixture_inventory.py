@@ -14,7 +14,8 @@ def validate_cases(directory, suffixes, source_suffix='.ores'):
         if path.is_symlink() or not path.is_file() or path.resolve(strict=True).parent != root:
             raise RuntimeError(f'{label} must be a regular file: {path}; fixture must be an in-tree regular file')
 
-    cases = sorted(directory.glob('*' + source_suffix))
+    extensions = (source_suffix,) if isinstance(source_suffix, str) else source_suffix
+    cases = sorted(path for ext in extensions for path in directory.glob('*' + ext))
     if not cases:
         raise RuntimeError(f'test inventory must not be empty: {directory}')
     for case in cases:
@@ -26,7 +27,9 @@ def validate_cases(directory, suffixes, source_suffix='.ores'):
         require_regular(expectations[0], 'expected result')
         if expectations[0].name.endswith('.err') and not expectations[0].read_text().strip():
             raise RuntimeError(f'negative expectation must not be empty: {expectations[0]}')
-    admitted = {case.name for case in cases}
+    admitted = {case.stem for case in cases}
+    if len(admitted) != len(cases):
+        raise RuntimeError('ambiguous fixture stem across source extensions')
     seen = set()
     for suffix in sorted(suffixes, key=len, reverse=True):
         for expected in directory.glob('*' + suffix):
@@ -34,6 +37,6 @@ def validate_cases(directory, suffixes, source_suffix='.ores'):
                 continue
             seen.add(expected)
             require_regular(expected, 'expected result')
-            if expected.name[:-len(suffix)] + source_suffix not in admitted:
+            if expected.name[:-len(suffix)] not in admitted:
                 raise RuntimeError(f'orphan expected result: {expected}')
     return cases
