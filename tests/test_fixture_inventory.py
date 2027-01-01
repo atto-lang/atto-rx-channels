@@ -36,6 +36,16 @@ class FixtureInventoryHardeningTest(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, 'regular file'):
             validate_cases(self.folder, self.SUFFIXES, '.atto')
 
+    def test_mixed_inventory_requires_distinct_stems(self):
+        extensions = ('.atto', '.ores')
+        (self.folder / 'new.atto').write_text('pub fnc main(): void {}\n')
+        (self.folder / 'new.out').write_text('ok\n')
+        cases = validate_cases(self.folder, self.SUFFIXES, extensions)
+        self.assertEqual([p.name for p in cases], ['case.ores', 'new.atto'])
+        (self.folder / 'case.atto').write_text('duplicate')
+        with self.assertRaisesRegex(RuntimeError, 'ambiguous'):
+            validate_cases(self.folder, self.SUFFIXES, extensions)
+
     def test_check_error_expectation_admitted(self):
         (self.folder / 'case.out').unlink()
         (self.folder / 'case.check.err').write_text('compiler rejection\n')
