@@ -1,5 +1,6 @@
 name: Oreslang library tests
 on:
+  pull_request:
   push:
     branches: [main]
 permissions:
@@ -7,10 +8,16 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
+      - name: Verify exact Rx checkout
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: bash scripts/verify_ci_source_head_20261106.sh
       - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3
         with:
           distribution: temurin
@@ -18,17 +25,33 @@ jobs:
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
         with:
           python-version: '3.12'
-      - name: Authenticate private compiler checkout
+      - name: Fetch exact public compiler commit and tree (no private credentials)
         env:
-          GH_TOKEN: ${{ secrets.ORES_COMPILER_READ_TOKEN }}
+          GIT_TERMINAL_PROMPT: '0'
+          EXPECTED_COMPILER: 418c1d69e5d5aa3a281adf317260b5eff6342b8a
+          EXPECTED_TREE: 4094ac21f99ae6b6970dc0e9ee92451ea371f94d
         run: |
-          if [ -z "$GH_TOKEN" ]; then
-            echo '::error::Set ORES_COMPILER_READ_TOKEN to a read-only token for oreslang-source.java.'
-            exit 1
-          fi
-          gh auth setup-git
+          set -euo pipefail
+          test "$(cat compiler.lock)" = "$EXPECTED_COMPILER"
+          test ! -e .work && test ! -L .work
+          mkdir .work
+          git init -q .work/oreslang-source.java
+          git -C .work/oreslang-source.java remote add origin https://github.com/atto-lang/atto-source.java.git
+          git -C .work/oreslang-source.java -c credential.helper= fetch --no-tags --depth=1 origin "$EXPECTED_COMPILER"
+          git -C .work/oreslang-source.java checkout --detach "$EXPECTED_COMPILER"
+          test "$(git -C .work/oreslang-source.java rev-parse HEAD)" = "$EXPECTED_COMPILER"
+          test "$(git -C .work/oreslang-source.java rev-parse HEAD^{tree})" = "$EXPECTED_TREE"
+          test -z "$(git -C .work/oreslang-source.java status --porcelain --untracked-files=all)"
+          git -C .work/oreslang-source.java log -1 --format='COMPILER_HEAD_TREE %H %T'
       - name: Build pinned compiler
-        env:
-          GH_TOKEN: ${{ secrets.ORES_COMPILER_READ_TOKEN }}
+        id: compiler_build
         run: python3 scripts/setup.py
-      - run: source .work/env.sh && python3 scripts/test.py
+      - name: Execute repaired compiler bounded-queue test
+        run: mvn -q -f .work/oreslang-source.java/pom.xml -Dtest=BoundedQueueSourceSurfaceTest test
+      - name: Execute real Rx guest programs (exact output and rejection checks)
+        if: ${{ !cancelled() && steps.compiler_build.outcome == 'success' }}
+        run: |
+          set -euo pipefail
+          source .work/env.sh
+          python3 scripts/test.py
+          git diff --exit-code HEAD

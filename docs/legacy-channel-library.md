@@ -189,3 +189,10 @@ The historical native TestSuite is preserved under `docs/repros/native_rx_async_
 ## Draft raw-channel adapter
 
 `Observable.from_ch(input)` is the namespace-qualified factory for a raw `Channel<T>`, not a static class method. It permits one subscriber per adapter; distinct adapters over one channel compete for reads, not broadcast. The adapter never closes producer-owned stdin on cancellation. Normal EOF is distinct from typed transport failure via `pull_result()` and `is_closed_normally()`. The compiler must supply the normal-close predicate and process-owned stdin aliases. Exact guest checks for normal and caused close, pending cancellation, and subscriber admission remain mandatory.
+
+
+## Draft Option-valued filter_map
+
+`filter_map(Observable<A>, Fnc<A, Option<B>>)` is pull-driven: None skips an item, not the subscription. The adapter uses the hardened upstream `next_result()` and forwards ordinary upstream and callback errors through `pull_result()`, without a background pump or implicit Result-to-terminal conversion. Cancellation uses the existing disposal path. The compatibility `pull()` wrapper retains the same behavior as other operators. Postfix `?` in a callback exits that callback, not the subscription. No cross-domain or multicast behavior is introduced. Compiler-pinned guest execution and cancellation/error regressions are still required before claiming support.
+
+Integration note: retain the explicit compiler-pinned guest execution, callback failure and cancellation gates. No typed-throw interoperability or new backend support is certified.
