@@ -1,5 +1,6 @@
 name: Oreslang library tests
 on:
+  pull_request:
   push:
     branches: [main]
 permissions:
@@ -18,17 +19,6 @@ jobs:
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
         with:
           python-version: '3.12'
-      - name: Authenticate private compiler checkout
-        env:
-          GH_TOKEN: ${{ secrets.ORES_COMPILER_READ_TOKEN }}
-        run: |
-          if [ -z "$GH_TOKEN" ]; then
-            echo '::error::Set ORES_COMPILER_READ_TOKEN to a read-only token for oreslang-source.java.'
-            exit 1
-          fi
-          gh auth setup-git
-      - name: Build pinned compiler
-        env:
-          GH_TOKEN: ${{ secrets.ORES_COMPILER_READ_TOKEN }}
+      - name: Build the public AttoLang Java compiler at the pinned commit
         run: python3 scripts/setup.py
       - run: source .work/env.sh && python3 scripts/test.py
