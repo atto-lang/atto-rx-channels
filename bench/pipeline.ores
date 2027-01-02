@@ -16,9 +16,9 @@ pub async fnc main(): void {
     val Observable<int> limited = rx_channels.take(selected, 3);
     val Subscription<int> sub = limited.subscribe();
 
-    checksum = checksum + sub.next().unwrap();
-    checksum = checksum + sub.next().unwrap();
-    checksum = checksum + sub.next().unwrap();
+    set checksum <- checksum + sub.next().unwrap();
+    set checksum <- checksum + sub.next().unwrap();
+    set checksum <- checksum + sub.next().unwrap();
     val Option<int> terminal = sub.next();
     if !terminal.is_none(); then
       val Result<bool, String> failure = Err("take(3) produced an unexpected fourth value");
