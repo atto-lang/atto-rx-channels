@@ -20,6 +20,11 @@ Adapters between AttoLang channels and observable/stream-style interfaces.
 
 ## Development and testing
 
+Run `python3 scripts/setup.py` with JDK 25 and Maven to build the public
+[Java compiler](https://github.com/atto-lang/atto-source.java) at `compiler.lock`.
+Run `source .work/env.sh && python3 scripts/test.py` for the library fixtures.
+Building the compiler alone does not verify guest compatibility.
+
 Use checked-in implementation and CI for actual commands. Add behavior-focused tests, including negative cases and lifecycle edge cases; distinguish local unit tests from executed multi-backend conformance.
 
 The [bounded guest worker pipeline](docs/worker-pipeline.md) executes on the

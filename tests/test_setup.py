@@ -59,7 +59,7 @@ class CompilerSetupTests(unittest.TestCase):
         self.source.rename(remote)
         script = self.root / 'scripts/setup.py'
         script.write_text(script.read_text().replace(
-            'https://github.com/ores-truffle-oreslang/oreslang-source.java.git', str(remote)))
+            'https://github.com/atto-lang/atto-source.java.git', str(remote)))
         result = self.run_setup()
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(self.git('rev-parse', 'HEAD').strip(), self.sha)

@@ -28,7 +28,7 @@ if CLASSPATH_FILE.is_symlink() or (CLASSPATH_FILE.exists() and not CLASSPATH_FIL
 WORK.mkdir(exist_ok=True)
 if not SOURCE.exists():
     subprocess.run(['git', 'clone', '--depth', '1',
-                    'https://github.com/ores-truffle-oreslang/oreslang-source.java.git',
+                    'https://github.com/atto-lang/atto-source.java.git',
                     str(SOURCE)], check=True)
 
 def git(*args):
@@ -58,7 +58,7 @@ if git('status', '--porcelain', '--untracked-files=all'):
 # an old classpath as the newly requested compiler. clean removes stale classes.
 environment = ROOT / '.work' / 'env.sh'
 environment.unlink(missing_ok=True)
-subprocess.run(['mvn', '-q', '-f', str(SOURCE / 'pom.xml'), '-DskipTests', 'clean', 'package'], check=True)
+subprocess.run(['mvn', '-q', '-f', str(SOURCE / 'pom.xml'), 'clean', 'compile'], check=True)
 classpath_file = CLASSPATH_FILE
 subprocess.run(['mvn', '-q', '-f', str(SOURCE / 'pom.xml'), 'dependency:build-classpath',
                 f'-Dmdep.outputFile={classpath_file}'], check=True)
