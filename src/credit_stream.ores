@@ -236,7 +236,7 @@ define pub class CreditPipe<T, E> as
          credit_marked(self.consumer_terminal); then
         return false;
       fi
-      claimed = try writech self.cancelled, true;
+      set claimed <- try writech self.cancelled, true;
       if claimed; then
         // Revoke unused producer demand immediately, but keep the outstanding
         // request claim until next_signal() consumes the CANCELLED outcome.

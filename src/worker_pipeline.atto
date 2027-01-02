@@ -60,7 +60,7 @@ pub async fnc run_pipeline(int rounds, bool trace): int {
         stdio.println(first);
         stdio.println(second);
       fi
-      total = total + first + second;
+      set total <- total + first + second;
     }
   } finally {
     shutdown(cleaned, jobs, results);

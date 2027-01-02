@@ -278,7 +278,7 @@ define class Subscription<T> as
           marked(self.failed); then
         return false;
       fi
-      claimed = try writech self.cancelled, true;
+      set claimed <- try writech self.cancelled, true;
     } finally {
       try readch self.state_busy;
     }
@@ -359,7 +359,7 @@ define class ValuesSubscription<T> extends Subscription<T> as
   constructor(Array<T> values) {
     let int size = 0;
     for const value of values do
-      size = size + 1;
+      set size <- size + 1;
     done
     self.values = values;
     self.size = size;
@@ -792,9 +792,9 @@ define class MergeSubscription<T> extends Subscription<T> as
       fi
       let SelectSet cases = self.both;
       if left_done; then
-        cases = self.right_only;
+        set cases <- self.right_only;
       elif right_done; then
-        cases = self.left_only;
+        set cases <- self.left_only;
       fi
       val Option<SelectResult> selected_option =
           await (nb select from cases);
